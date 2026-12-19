@@ -1,0 +1,1505 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>aRacer 油圖查看器（免安裝・本機解析）</title>
+<style>
+  :root{color-scheme:light dark;--bg:#101418;--panel:#171d24;--panel2:#1e2630;--line:#2b3644;--text:#e8eef5;--muted:#9fb0c1;--accent:#ff7a1a;--accent2:#2ea6ff;--good:#35c759;--bad:#ff453a;--headbg:#242f3c;--headtext:#cfe0f2;--selbg:#3a2a1c;--errtext:#ffb3ad;--richtext:#a9d3ff}
+  @media(prefers-color-scheme:light){
+    :root{--bg:#eef1f5;--panel:#ffffff;--panel2:#e6ebf1;--line:#c4cfdb;--text:#16202b;--muted:#52657a;--accent:#d95d08;--accent2:#0b6fc4;--good:#1a7f37;--bad:#c92a20;--headbg:#dde6f0;--headtext:#24384d;--selbg:#ffe8d6;--errtext:#8f1d15;--richtext:#0b4f8a}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+  header{padding:18px 22px 10px;display:flex;flex-wrap:wrap;gap:10px;align-items:baseline}
+  h1{font-size:22px;margin:0}
+  h1 .a{color:var(--accent)}
+  .sub{color:var(--muted);font-size:13px}
+  main{padding:8px 22px 28px;max-width:1500px;margin:0 auto}
+  .steps{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:10px 0}
+  @media(max-width:820px){.steps{grid-template-columns:1fr}}
+  .drop{border:2px dashed var(--line);border-radius:14px;padding:18px;background:var(--panel);cursor:pointer;transition:.15s}
+  .drop:hover,.drop.over{border-color:var(--accent);background:var(--panel2)}
+  .drop.done{border-color:var(--good);border-style:solid}
+  .drop h2{margin:0 0 6px;font-size:16px}
+  .drop p{margin:4px 0;color:var(--muted);font-size:13px;line-height:1.6}
+  .drop p a{display:inline-block;padding:6px 2px}
+  .drop .state{font-size:13px;color:var(--good);font-weight:600}
+  a{color:var(--accent2)}
+  #status{margin:10px 0;padding:10px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-size:14px;line-height:1.6;display:none;white-space:pre-wrap}
+  #status.err{display:block;border-color:var(--bad);color:var(--errtext)}
+  #status.ok{display:block;border-color:var(--good)}
+  #status.busy{display:block;border-color:var(--accent2)}
+  .meta{display:none;flex-wrap:wrap;gap:8px;margin:12px 0}
+  .chip{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px}
+  .chip b{color:var(--accent)}
+  .layout{display:none;grid-template-columns:300px 1fr;gap:16px;align-items:start}
+  @media(max-width:900px){.layout{grid-template-columns:1fr}}
+  .side{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column}
+  @media(max-width:900px){.side{position:static;max-height:none}}
+  .side input[type=search]{width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:14px}
+  .toggles{display:flex;gap:14px;flex-wrap:wrap;margin:10px 2px;font-size:13px;color:var(--muted)}
+  .toggles label{display:flex;gap:6px;align-items:center;cursor:pointer;min-height:36px;padding:4px 2px}
+  .toggles label input{width:18px;height:18px;flex:none}
+  #tableList{overflow:auto;padding-right:2px}
+  .group{font-size:12px;color:var(--accent);font-weight:700;margin:14px 4px 5px;letter-spacing:.04em}
+  .titem{display:block;width:100%;min-height:40px;text-align:left;background:none;border:0;color:var(--text);padding:8px 9px;border-radius:8px;cursor:pointer;font-size:13.5px;line-height:1.35}
+  .titem:hover{background:var(--panel2)}
+  .titem.sel{background:var(--selbg);outline:1px solid var(--accent)}
+  .titem small{display:block;color:var(--muted);font-size:11.5px}
+  .titem .diff{color:var(--accent2);font-weight:700}
+  .viewer{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+  .viewer h2{margin:0;font-size:19px}
+  .viewer .desc{color:var(--muted);font-size:13px;margin:6px 0;line-height:1.6}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+  button.act{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px 14px;min-height:38px;cursor:pointer;font-size:13px}
+  button.act:hover{border-color:var(--accent)}
+  button.act.on{background:var(--selbg);border-color:var(--accent)}
+  .gridwrap{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:72vh}
+  table.grid{border-collapse:separate;border-spacing:0;font-size:12.5px;font-variant-numeric:tabular-nums}
+  table.grid th,table.grid td{padding:5px 7px;text-align:right;white-space:nowrap;border-right:1px solid rgba(0,0,0,.25);border-bottom:1px solid rgba(0,0,0,.25)}
+  table.grid thead th{position:sticky;top:0;background:var(--headbg);color:var(--headtext);z-index:2}
+  table.grid tbody th{position:sticky;left:0;background:var(--headbg);color:var(--headtext);z-index:1}
+  table.grid td{color:#101418;font-weight:600;min-width:52px}
+  table.grid td:hover{outline:2px solid #fff;outline-offset:-2px}
+  .legend{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+  .bar{flex:1;height:10px;border-radius:5px;background:linear-gradient(90deg,hsl(220,85%,62%),hsl(160,75%,48%),hsl(95,75%,48%),hsl(50,95%,52%),hsl(15,90%,55%))}
+  #cellInfo{margin-top:10px;font-size:14px;min-height:22px}
+  .leanCtl{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;
+    background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 12px;min-height:38px}
+  .leanCtl input[type=checkbox]{width:18px;height:18px;flex:none}
+  .leanCtl.on{border-color:#e0a800;background:rgba(255,193,7,.14)}
+  #richToggleWrap.on{border-color:#1565c0;background:rgba(21,101,192,.16)}
+  #leanThresh,#richThresh{width:68px;padding:5px 6px;border-radius:6px;border:1px solid var(--line);
+    background:var(--bg);color:var(--text);font-size:14px}
+  #leanPanel{border:1px solid #e0a800;background:rgba(255,193,7,.10);border-radius:10px;
+    padding:10px 12px;margin:10px 0;font-size:13.5px;line-height:1.55}
+  #leanPanel .leanItems{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center}
+  #leanPanel button{cursor:pointer;border:1px solid #d40000;color:var(--errtext);background:var(--panel);
+    border-radius:999px;padding:6px 11px;min-height:34px;font-size:12.5px}
+  #leanPanel button:hover{border-color:var(--accent)}
+  #leanPanel .note{color:var(--muted);font-size:12.5px}
+  td.lean1{box-shadow:inset 0 0 0 2px #ff8c00;font-weight:700}
+  td.lean2{box-shadow:inset 0 0 0 3px #d40000;font-weight:700;
+    background-image:repeating-linear-gradient(45deg,transparent 0 4px,rgba(212,0,0,.38) 4px 7px)}
+  td.dip{outline:2px dashed #7b1fa2;outline-offset:-3px}
+  #richPanel{border:1px solid #1565c0;background:rgba(21,101,192,.12);border-radius:10px;
+    padding:10px 12px;margin:10px 0;font-size:13.5px;line-height:1.55}
+  #richPanel .leanItems{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center}
+  #richPanel button{cursor:pointer;border:1px solid #1565c0;color:var(--richtext);background:var(--panel);
+    border-radius:999px;padding:6px 11px;min-height:34px;font-size:12.5px}
+  #richPanel button:hover{border-color:var(--accent2)}
+  #richPanel .note{color:var(--muted);font-size:12.5px}
+  td.rich1{box-shadow:inset 0 0 0 2px #1565c0;font-weight:700}
+  td.rich2{box-shadow:inset 0 0 0 3px #4a148c;font-weight:700;
+    background-image:repeating-linear-gradient(-45deg,transparent 0 4px,rgba(74,20,140,.40) 4px 7px)}
+  td.peak{outline:2px dashed #00897b;outline-offset:-3px}
+  td.flash{box-shadow:inset 0 0 0 4px #111 !important}
+  td.edited{font-weight:800;text-decoration:underline dotted 2px}
+  td.edited input.cellIn{text-decoration:underline dotted 2px}
+  td.selcell{box-shadow:inset 0 0 0 3px #111 !important}
+  td.inrange{filter:brightness(1.18)}
+  body.editing td[data-r]{cursor:pointer;padding:2px 3px}
+  input.cellIn{width:56px;padding:3px 4px;border:0;border-radius:4px;background:transparent;
+    color:inherit;font:inherit;text-align:right;font-variant-numeric:tabular-nums;cursor:text}
+  input.cellIn:focus{outline:2px solid #111;outline-offset:-1px;
+    background:rgba(255,255,255,.78);color:#101418}
+  #editToggleWrap.on{border-color:var(--accent);background:var(--selbg)}
+  #editBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid var(--accent);
+    background:var(--panel2);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13.5px;line-height:1.5}
+  #editBar input{width:90px;padding:7px;border-radius:6px;border:1px solid var(--line);
+    background:var(--bg);color:var(--text);font-size:14px}
+  #editBar button:disabled{opacity:.45;cursor:default}
+  #editInfo{font-weight:600}
+  #burnLegend{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+  #burnLegend .bar{flex:1;height:12px;border-radius:6px;
+    background:linear-gradient(90deg,#b71c1c,#e53935,#fb8c00,#c8e6c9,#90caf9,#5e35b1,#311b92)}
+  footer{color:var(--muted);font-size:12.5px;line-height:1.7;padding:0 22px 30px;max-width:1500px;margin:0 auto}
+  .hidden{display:none!important}
+  #choice{display:none;margin:10px 0;padding:12px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--accent);font-size:14px;line-height:1.6}
+  #choice.show{display:block}
+  #choice .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .intro{color:var(--muted);font-size:14px;line-height:1.7;margin:6px 0 2px}
+</style>
+</head>
+<body>
+<main>
+  <p class="intro">不用安裝 SpeedTuningX 就能在電腦上看 aRacer 油圖、標示稀薄/過濃區，也能手動調整數值並下載調整後的油圖檔。檔案只在你的電腦裡解析、不上傳；不會直接寫入 ECU。</p>
+  <div class="steps">
+    <div class="drop" id="dropPkg" tabindex="0">
+      <h2>① 第一次：匯入 XTune 安裝檔（只要一次）</h2>
+      <p>油圖檔是加密的，定義檔與金鑰在官方 XTune 裡，所以第一次要讓這個網頁讀一次你的 XTune 安裝檔（<b>.xapk / .apks</b>，不用安裝）。匯入後會存在這個瀏覽器裡，下次不用再給。</p>
+      <p>還沒有檔案？到 <a href="https://apkpure.com/aracer-x-tune/com.aracer.skycal/download" target="_blank" rel="noopener">APKPure 下載 aRacer X Tune 的 XAPK</a>（約 85 MB，下載就好、不要安裝），再把檔案拖進來。</p>
+      <p class="state" id="pkgState">尚未匯入 — 點這裡選檔，或把 .xapk 拖進來</p>
+    </div>
+    <div class="drop" id="dropTune" tabindex="0">
+      <h2>② 開啟油圖檔</h2>
+      <p>把調校檔拖進來：Super XX <b>.asx2</b>、Mini XX <b>.amx2</b>、Super X <b>.asx</b>、Mini X <b>.amx</b> 都可以。</p>
+      <p>想比對兩份油圖，再把第二份拖進來（或點這裡選），左邊清單會標出有差異的表，表格可以切換看差值。</p>
+      <p class="state" id="tuneState">尚未開啟 — 點這裡選檔，或把油圖檔拖進來</p>
+    </div>
+  </div>
+  <input type="file" id="filePkg" class="hidden" accept=".xapk,.apks,.apkm,.apk,.zip">
+  <input type="file" id="fileTune" class="hidden" accept=".asx2,.amx2,.asx,.amx,.a4x,.azr,.sxs,.amg,.xml,.txt">
+
+  <div id="status"></div>
+  <div id="choice" role="group" aria-label="選擇"></div>
+  <div class="meta" id="meta"></div>
+
+  <div class="layout" id="layout">
+    <aside class="side">
+      <input type="search" id="search" placeholder="搜尋表名 / 表號，例如 VM、燃油、1360">
+      <div class="toggles">
+        <label><input type="checkbox" id="showAdv"> 顯示進階表</label>
+        <label id="diffToggleWrap" class="hidden"><input type="checkbox" id="onlyDiff"> 只看有差異的表</label>
+      </div>
+      <div id="tableList"></div>
+    </aside>
+    <section class="viewer">
+      <h2 id="vTitle">—</h2>
+      <div class="desc" id="vDesc"></div>
+      <div class="toolbar">
+        <button class="act" id="btnCsv">匯出這張表 CSV</button>
+        <button class="act" id="btnCopy">複製成試算表格式</button>
+        <button class="act hidden" id="btnDiff">顯示差值（第二份 − 第一份）</button>
+        <button class="act" id="btnClearPkg">清除已匯入的定義檔</button>
+        <label class="leanCtl" id="leanToggleWrap"><input type="checkbox" id="leanToggle"> 標示稀薄區</label>
+        <label class="leanCtl hidden" id="leanThreshWrap">門檻
+          <input type="number" id="leanThresh"> <span id="leanUnit"></span></label>
+        <label class="leanCtl" id="richToggleWrap"><input type="checkbox" id="richToggle"> 標示過濃區</label>
+        <label class="leanCtl hidden" id="richThreshWrap">門檻
+          <input type="number" id="richThresh"> <span id="richUnit"></span></label>
+        <label class="leanCtl" id="editToggleWrap"><input type="checkbox" id="editToggle"> 手動調整</label>
+      </div>
+      <div id="editBar" class="hidden">
+        <span id="editInfo">直接點格子輸入數字（Enter 往下、Tab 往右、方向鍵移動，也可從 Excel 貼上一整片；Shift+點選可選範圍用下方按鈕一起調整）</span>
+        <button class="act" id="btnMinus5">−5 格</button>
+        <button class="act" id="btnMinus1">−1 格</button>
+        <button class="act" id="btnPlus1">+1 格</button>
+        <button class="act" id="btnPlus5">+5 格</button>
+        <label>設為 <input type="number" id="editValue"> <span id="editUnit"></span></label>
+        <button class="act" id="btnSetVal">套用</button>
+        <button class="act" id="btnUndo">復原</button>
+        <button class="act" id="btnResetEdits">還原全部</button>
+        <button class="act" id="btnDownloadTune">下載調整後的油圖檔</button>
+        <span id="editCount"></span>
+      </div>
+      <div id="leanPanel" class="hidden"></div>
+      <div id="richPanel" class="hidden"></div>
+      <div class="gridwrap" id="gridWrap"></div>
+      <div class="legend"><span id="legMin"></span><div class="bar"></div><span id="legMax"></span></div>
+      <div id="burnLegend" class="hidden"><span>稀薄</span><div class="bar"></div><span>過濃</span></div>
+      <div id="cellInfo">把滑鼠移到格子上看該格的轉速 / 負載與數值。</div>
+    </section>
+  </div>
+</main>
+<footer>
+  非官方工具，與 aRacer 無關。本頁不內含 aRacer 的定義檔與金鑰：它們來自你自己匯入的 XTune 安裝檔，只存在你瀏覽器的本機儲存空間，不會傳到任何地方。
+  查看與調整都在你的電腦裡進行，不連接 ECU；下載的調整後檔案寫入 ECU 前請先備份原檔並確認數值。數值換算與官方軟體相同（原始值經 Gain / Offset 換算並夾在定義範圍內）。
+</footer>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder(), dec = new TextDecoder();
+let PKG = null;          // {key1,key2:Uint8Array, assets:{name:Uint8Array}}
+let TUNE = null, TUNE2 = null, SEL = null, DIFFMODE = false;
+let LEAN=false, RICH=false, EDIT=false; const LEAN_THRESH={}, RICH_THRESH={};
+let SELCELL=null, SELANCHOR=null; const UNDO=[];
+
+/* ---------------- status ---------------- */
+function status(msg, kind="ok"){ const s=$("status"); s.textContent=msg; s.className=kind; }
+function busy(msg){ status(msg,"busy"); }
+function fail(e){ console.error(e); status("出錯了：" + (e && e.message ? e.message : e), "err"); }
+
+/* ---------------- IndexedDB cache ---------------- */
+function idb(){ return new Promise((res,rej)=>{
+  const r=indexedDB.open("aracer-viewer",1);
+  r.onupgradeneeded=()=>r.result.createObjectStore("kv");
+  r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);
+});}
+async function idbGet(k){ const db=await idb(); return new Promise((res,rej)=>{
+  const rq=db.transaction("kv").objectStore("kv").get(k);
+  rq.onsuccess=()=>res(rq.result); rq.onerror=()=>rej(rq.error); });}
+async function idbSet(k,v){ const db=await idb(); return new Promise((res,rej)=>{
+  const tx=db.transaction("kv","readwrite"); tx.objectStore("kv").put(v,k);
+  tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); });}
+async function idbDel(k){ const db=await idb(); return new Promise((res,rej)=>{
+  const tx=db.transaction("kv","readwrite"); tx.objectStore("kv").delete(k);
+  tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); });}
+
+/* ---------------- ZIP ---------------- */
+function zipEntries(buf){
+  const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);
+  let eocd=-1;
+  for(let i=buf.length-22;i>=Math.max(0,buf.length-22-65536);i--){
+    if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}
+  }
+  if(eocd<0) throw new Error("這不是 ZIP / XAPK 檔案");
+  const count=dv.getUint16(eocd+10,true);
+  let off=dv.getUint32(eocd+16,true);
+  const out=[];
+  for(let n=0;n<count;n++){
+    if(dv.getUint32(off,true)!==0x02014b50) throw new Error("ZIP 目錄損壞");
+    const nameLen=dv.getUint16(off+28,true), extraLen=dv.getUint16(off+30,true), commentLen=dv.getUint16(off+32,true);
+    out.push({
+      name:dec.decode(buf.subarray(off+46,off+46+nameLen)),
+      method:dv.getUint16(off+10,true),
+      compSize:dv.getUint32(off+20,true),
+      localOff:dv.getUint32(off+42,true),
+    });
+    off+=46+nameLen+extraLen+commentLen;
+  }
+  return out;
+}
+async function zipRead(buf,e){
+  const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);
+  if(dv.getUint32(e.localOff,true)!==0x04034b50) throw new Error("ZIP 項目損壞："+e.name);
+  const nameLen=dv.getUint16(e.localOff+26,true), extraLen=dv.getUint16(e.localOff+28,true);
+  const start=e.localOff+30+nameLen+extraLen;
+  const comp=buf.subarray(start,start+e.compSize);
+  if(e.method===0) return comp.slice();
+  if(e.method===8){
+    if(typeof DecompressionStream==="undefined") throw new Error("這個瀏覽器不支援解壓縮，請用 Chrome / Edge 開啟");
+    const stream=new Blob([comp]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  throw new Error("不支援的 ZIP 壓縮方式 "+e.method);
+}
+async function collectPackage(buf,found,depth=0){
+  for(const e of zipEntries(buf)){
+    if(/\.apk$/i.test(e.name) && depth<3){
+      await collectPackage(await zipRead(buf,e),found,depth+1);
+    }else if(e.name==="lib/arm64-v8a/libnative-lib.so"){
+      found.lib=await zipRead(buf,e);
+    }else if(e.name==="lib/armeabi-v7a/libnative-lib.so"){
+      if(!found.lib32) found.lib32=await zipRead(buf,e);
+    }else if(e.name.startsWith("assets/ECUFile/")){
+      const base=e.name.slice("assets/ECUFile/".length);
+      // 只留查看需要的定義檔與車款清單，模板/Freeze 版不存，省瀏覽器空間
+      if(base && !base.includes("/") &&
+         /^(ControlFile_(?!.*_Freeze_)|ScaleData|Default_MX_QB_List|.*_(TabShortName|GroupDes|ParaAndVarDes))/.test(base))
+        found.assets[base]=await zipRead(buf,e);
+    }
+  }
+}
+
+/* ---------------- ELF + key candidates (arm64 / armeabi-v7a) ---------------- */
+function parseElf(d){
+  if(d.length<64||d[0]!==0x7f||dec.decode(d.subarray(1,4))!=="ELF"||d[5]!==1) return null;
+  if(d[4]===1) return parseElf32(d);
+  if(d[4]!==2) return null;
+  const dv=new DataView(d.buffer,d.byteOffset,d.byteLength);
+  const u16=o=>dv.getUint16(o,true), u32=o=>dv.getUint32(o,true), u64=o=>Number(dv.getBigUint64(o,true));
+  if(u16(18)!==183) return null;
+  const phoff=u64(32),shoff=u64(40),phentsize=u16(54),phnum=u16(56),shentsize=u16(58),shnum=u16(60);
+  const loads=[];
+  for(let i=0;i<phnum;i++){ const ph=phoff+i*phentsize;
+    if(u32(ph)===1) loads.push({offset:u64(ph+8),vaddr:u64(ph+16),filesz:u64(ph+32)}); }
+  const symbols={};
+  for(let i=0;i<shnum;i++){ const sh=shoff+i*shentsize;
+    if(u32(sh+4)!==11) continue;
+    const symOff=u64(sh+24),symSize=u64(sh+32),strIndex=u32(sh+40),entSize=u64(sh+56)||24;
+    const strSh=shoff+strIndex*shentsize,strOff=u64(strSh+24),strSize=u64(strSh+32);
+    for(let s=0;s<symSize/entSize;s++){ const e=symOff+s*entSize;
+      const nameAt=strOff+u32(e); if(nameAt>=strOff+strSize) continue;
+      let end=nameAt; while(end<strOff+strSize&&d[end]!==0) end++;
+      const name=dec.decode(d.subarray(nameAt,end));
+      const value=u64(e+8),size=u64(e+16);
+      if(name&&value&&size>=1&&size<=4096) symbols[name]={address:value,size};
+    }
+  }
+  const offsetOf=(addr,len)=>{ const l=loads.find(l=>addr>=l.vaddr&&addr-l.vaddr<=l.filesz-len);
+    return l?l.offset+(addr-l.vaddr):null; };
+  return {
+    is64:true,
+    bytes(addr,len){ const o=offsetOf(addr,len); return o==null?null:d.subarray(o,o+len); },
+    cString(addr){ const o=offsetOf(addr,1); if(o==null) return null;
+      let e=o; while(e<d.length&&d[e]!==0){ if(d[e]<0x20||d[e]>0x7e) return null; e++; }
+      return e>o&&e<d.length?d.subarray(o,e):null; },
+    symbolEndingWith(suffix){ const k=Object.keys(symbols).find(k=>k.endsWith(suffix));
+      return k?symbols[k]:null; },
+  };
+}
+
+function parseElf32(d){
+  const dv=new DataView(d.buffer,d.byteOffset,d.byteLength);
+  const u16=o=>dv.getUint16(o,true), u32=o=>dv.getUint32(o,true);
+  if(u16(18)!==40) return null; // EM_ARM
+  const phoff=u32(28),shoff=u32(32),phentsize=u16(42),phnum=u16(44),shentsize=u16(46),shnum=u16(48);
+  const loads=[];
+  for(let i=0;i<phnum;i++){ const ph=phoff+i*phentsize;
+    if(u32(ph)===1) loads.push({offset:u32(ph+4),vaddr:u32(ph+8),filesz:u32(ph+16)}); }
+  const symbols={};
+  for(let i=0;i<shnum;i++){ const sh=shoff+i*shentsize;
+    if(u32(sh+4)!==11) continue;
+    const symOff=u32(sh+16),symSize=u32(sh+20),strIndex=u32(sh+24),entSize=u32(sh+36)||16;
+    const strSh=shoff+strIndex*shentsize,strOff=u32(strSh+16),strSize=u32(strSh+20);
+    for(let n=0;n<symSize/entSize;n++){ const e=symOff+n*entSize;
+      const nameAt=strOff+u32(e); if(nameAt>=strOff+strSize) continue;
+      let end=nameAt; while(end<strOff+strSize&&d[end]!==0) end++;
+      const name=dec.decode(d.subarray(nameAt,end));
+      const value=u32(e+4),size=u32(e+8);
+      if(name&&value&&size>=1&&size<=4096) symbols[name]={address:value,size};
+    }
+  }
+  const offsetOf=(addr,len)=>{ const l=loads.find(l=>addr>=l.vaddr&&addr-l.vaddr<=l.filesz-len);
+    return l?l.offset+(addr-l.vaddr):null; };
+  return {
+    is64:false,
+    bytes(addr,len){ const o=offsetOf(addr,len); return o==null?null:d.subarray(o,o+len); },
+    u32At(addr){ const o=offsetOf(addr,4); return o==null?null:dv.getInt32(o,true); },
+    cString(addr){ const o=offsetOf(addr,1); if(o==null) return null;
+      let e=o; while(e<d.length&&d[e]!==0){ if(d[e]<0x20||d[e]>0x7e) return null; e++; }
+      return e>o&&e<d.length?d.subarray(o,e):null; },
+    symbolEndingWith(suffix){ const k=Object.keys(symbols).find(k=>k.endsWith(suffix));
+      return k?symbols[k]:null; },
+  };
+}
+/* Thumb: LDR Rt,[PC,#imm] 後接 ADD Rt,PC 取得常數位址；MOVS 立即數 */
+function arm32Refs(elf,f){
+  const base=f.address&~1, code=elf.bytes(base,f.size);
+  const dv=new DataView(code.buffer,code.byteOffset,code.byteLength);
+  const reg=new Array(16).fill(null), addresses=new Set(), immediates=new Set();
+  for(let i=0;i+1<code.length;i+=2){
+    const hw=dv.getUint16(i,true), addr=base+i;
+    if((hw&0xf800)===0x4800){
+      const rt=(hw>>8)&7, litAddr=((addr+4)&~3)+(hw&0xff)*4;
+      reg[rt]=elf.u32At(litAddr);
+    }else if((hw&0xfe00)===0x4400&&((hw>>3)&0xf)===15){
+      const rd=(hw&7)|((hw>>4)&8);
+      if(reg[rd]!=null){ addresses.add(addr+4+reg[rd]); reg[rd]=null; }
+    }else if((hw&0xf800)===0x2000){
+      immediates.add(hw&0xff);
+    }
+  }
+  return {addresses:[...addresses],immediates:[...immediates]};
+}
+function arm64Refs(elf,f){
+  const code=elf.bytes(f.address,f.size);
+  const dv=new DataView(code.buffer,code.byteOffset,code.byteLength);
+  const reg=new Array(32).fill(null), addresses=new Set(), immediates=new Set();
+  const sext=(v,bits)=>{ const s=64-bits; return Number((BigInt(v)<<BigInt(s))>>BigInt(s)); };
+  for(let i=0;i<code.length/4;i++){
+    const insn=dv.getUint32(i*4,true), pc=f.address+i*4, rd=insn&31, rn=(insn>>>5)&31;
+    if(((insn&0x9f000000)>>>0)===0x90000000){
+      const imm=sext((((insn>>>5)&0x7ffff)<<2)|((insn>>>29)&3),21)*4096;
+      reg[rd]=(pc-(pc%4096))+imm;
+    }else if(((insn&0x9f000000)>>>0)===0x10000000){
+      const a=pc+sext((((insn>>>5)&0x7ffff)<<2)|((insn>>>29)&3),21);
+      reg[rd]=a; addresses.add(a);
+    }else if(((insn&0xff800000)>>>0)===0x91000000){
+      const base=reg[rn], imm=((insn>>>10)&0xfff)<<(((insn>>>22)&1)?12:0);
+      reg[rd]=base==null?null:base+imm;
+      if(base!=null) addresses.add(base+imm);
+    }else if(((insn&0x3b000000)>>>0)===0x39000000){
+      const base=reg[rn]; if(base==null) continue;
+      const size=(insn>>>30)&3, vector=((insn>>>26)&1)===1, opc=(insn>>>22)&3;
+      const scale=(vector&&(opc&2))?4:size, load=(opc&1)!==0;
+      if(load) addresses.add(base+(((insn>>>10)&0xfff)<<scale));
+      if(load&&!vector) reg[rd]=null;
+    }else if(((insn&0x7f800000)>>>0)===0x52800000){
+      if(((insn>>>21)&3)===0) immediates.add((insn>>>5)&0xffff);
+      reg[rd]=null;
+    }
+  }
+  return {addresses:[...addresses],immediates:[...immediates]};
+}
+
+/* ---------------- container crypto ----------------
+   Base64( AES-128-CBC-PKCS7( XML ) )
+   dk = PBKDF2-HMAC-SHA1(key1, salt=key2, 1000, 32); AES key = dk[0:16], IV = dk[16:32] */
+async function deriveDk(key1,key2){
+  const base=await crypto.subtle.importKey("raw",key1,"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits(
+    {name:"PBKDF2",salt:key2,iterations:1000,hash:"SHA-1"},base,256);
+  return new Uint8Array(bits);
+}
+function b64ToBytes(text){
+  const clean=text.replace(/^﻿/,"").replace(/\s+/g,"");
+  const bin=atob(clean), out=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i);
+  return out;
+}
+async function decryptContainer(key1,key2,fileBytes){
+  const dk=await deriveDk(key1,key2);
+  const key=await crypto.subtle.importKey("raw",dk.subarray(0,16),{name:"AES-CBC"},false,["decrypt"]);
+  const cipher=b64ToBytes(dec.decode(fileBytes));
+  const plain=await crypto.subtle.decrypt({name:"AES-CBC",iv:dk.subarray(16,32)},key,cipher);
+  return new Uint8Array(plain);
+}
+async function encryptContainer(key1,key2,plainBytes){
+  const dk=await deriveDk(key1,key2);
+  const key=await crypto.subtle.importKey("raw",dk.subarray(0,16),{name:"AES-CBC"},false,["encrypt"]);
+  const cipher=new Uint8Array(await crypto.subtle.encrypt({name:"AES-CBC",iv:dk.subarray(16,32)},key,plainBytes));
+  let bin=""; for(let i=0;i<cipher.length;i+=0x8000)
+    bin+=String.fromCharCode(...cipher.subarray(i,i+0x8000));
+  return "\ufeff"+btoa(bin);
+}
+function looksEncrypted(bytes){
+  let i=(bytes[0]===0xef&&bytes[1]===0xbb&&bytes[2]===0xbf)?3:0;
+  while(i<bytes.length&&(bytes[i]===32||bytes[i]===10||bytes[i]===13||bytes[i]===9)) i++;
+  return i<bytes.length&&bytes[i]!==0x3c;
+}
+async function opensXml(key1,key2,sample){
+  try{
+    const plain=await decryptContainer(key1,key2,sample);
+    const i=(plain[0]===0xef&&plain[1]===0xbb&&plain[2]===0xbf)?3:0;
+    return plain[i]===0x3c;
+  }catch{ return false; }
+}
+async function findKeys(lib,sample){
+  const elf=parseElf(lib); if(!elf) throw new Error("XTune 程式庫格式不符");
+  const f1=elf.symbolEndingWith("getMxKey1"), f2=elf.symbolEndingWith("getMxKey2");
+  if(!f1||!f2) throw new Error("這個 XTune 版本找不到金鑰位置，請換一個版本再試");
+  const refs=elf.is64?arm64Refs:arm32Refs;
+  const r1=refs(elf,f1), r2=refs(elf,f2);
+  const dedup=arr=>[...new Map(arr.map(b=>[Array.from(b).join(","),b])).values()];
+  const firsts=dedup(r1.addresses.map(a=>elf.cString(a)).filter(b=>b&&b.length>=4&&b.length<=128));
+  const seconds=[];
+  for(const a of r2.addresses){
+    const cs=elf.cString(a); if(cs&&cs.length>=4&&cs.length<=128) seconds.push(cs);
+    for(const len of r2.immediates.filter(x=>x>=4&&x<=128)){ const b=elf.bytes(a,len); if(b) seconds.push(b); }
+    const head=elf.bytes(a,16); if(!head) continue;
+    seconds.push(head);
+    for(const imm of r2.immediates.filter(x=>x>=1&&x<=255)){
+      const b=new Uint8Array(17); b.set(head); b[16]=imm; seconds.push(b);
+    }
+  }
+  for(const a of firsts) for(const b of dedup(seconds)){
+    if(await opensXml(a,b,sample)) return {key1:a.slice(),key2:b.slice()};
+  }
+  return null;
+}
+
+/* ---------------- XML helpers ---------------- */
+function parseXml(text){
+  const doc=new DOMParser().parseFromString(text,"text/xml");
+  if(doc.querySelector("parsererror")) throw new Error("XML 解析失敗");
+  return doc;
+}
+const childText=(el,name)=>{ const c=[...el.children].find(x=>x.tagName===name); return c?c.textContent:null; };
+const childEl=(el,name)=>[...el.children].find(x=>x.tagName===name)||null;
+const childEls=(el,name)=>[...el.children].filter(x=>x.tagName===name);
+
+/* ---------------- definitions / scales / labels ---------------- */
+function parseDefinitions(xml,idOffset=0){
+  const root=parseXml(xml).documentElement;
+  const params=childEl(root,"Parameters"); if(!params) throw new Error("定義檔缺少 Parameters");
+  const tables=new Map();
+  for(const tab of childEls(params,"Tab")){
+    const name=tab.getAttribute("name")||tab.getAttribute("n"); if(!name) continue;
+    const inf=childEl(tab,"Tinf")||childEl(tab,"D"); if(!inf) continue;
+    const f=inf.textContent.split(",").map(s=>s.trim());
+    if(f.length<25) continue;
+    const versions={};
+    for(const v of tab.children){
+      if(v.tagName==="Ver"){
+        const levels={};
+        for(const m of childEls(v,"Model")){
+          const mid=parseInt(m.getAttribute("mid")), lv=parseInt(m.textContent);
+          if(!isNaN(mid)&&!isNaN(lv)) levels[mid]=lv;
+        }
+        versions[parseInt(v.getAttribute("c_version"))]={status:v.getAttribute("status")||"",levels};
+      }else if(v.tagName==="V"){
+        const levels={};
+        for(const item of v.textContent.split(",")){
+          const dash=item.indexOf("-"); if(dash<=0) continue;
+          const mid=parseInt(item.slice(0,dash)), lv=parseInt(item.slice(dash+1));
+          if(!isNaN(mid)&&!isNaN(lv)) levels[mid]=lv;
+        }
+        versions[parseInt(v.getAttribute("c"))]={status:v.getAttribute("st")||"",levels};
+      }
+    }
+    const opt=i=>f[i]==="_"?null:f[i];
+    const def={
+      name, absId:parseInt(f[0])+idOffset,
+      sizeX:parseInt(f[1]), sizeY:parseInt(f[2]), cellBytes:parseInt(f[3]),
+      scope:f[4], mark:f[5], scaleX:f[6], scaleY:f[7],
+      max:parseFloat(f[8]), min:parseFloat(f[9]), slew:parseFloat(f[10]),
+      gain:Math.fround(parseFloat(f[11])), offset:Math.fround(parseFloat(f[12])),
+      unit:f[14]==="_"?"":f[14], group:f[15],
+      decimals:opt(16)==null?0:parseInt(opt(16)), versions,
+    };
+    def.kind=(def.sizeX===0&&def.sizeY===0)?"D1":(def.sizeY===0?"D2":"D3");
+    tables.set(def.absId,def);
+  }
+  return tables;
+}
+function parseScales(xml){
+  const root=parseXml(xml).documentElement, families={};
+  for(const fam of root.children){
+    if(fam.tagName==="Version") continue;
+    const scales={};
+    for(const sc of childEls(fam,"scale")){
+      const key=sc.textContent.trim();
+      if(key in scales) continue;
+      scales[key]=(sc.getAttribute("value")||"").split(",").map(s=>parseFloat(s)).filter(x=>!isNaN(x));
+    }
+    families[fam.tagName]=scales;
+  }
+  return { find(key){ const dash=key.indexOf("-"); if(dash<=0) return null;
+    const fam=families[key.slice(0,dash)]; return fam?fam[key]||null:null; } };
+}
+function parseLabels(groupXml,shortXml,descXml,idOffset=0){
+  const texts=el=>{ const o={}; for(const c of el.children) o[c.tagName]=c.textContent.trim(); return o; };
+  const groups={},short={},desc={};
+  if(groupXml) for(const g of childEls(parseXml(groupXml).documentElement,"Group"))
+    if(g.getAttribute("name")) groups[g.getAttribute("name")]=texts(g);
+  const byId=(nodes,out)=>{ for(const t of nodes){
+    const id=parseInt(t.getAttribute("absid")); if(isNaN(id)) continue;
+    out[id>=0?id+idOffset:id]=texts(t); } };
+  if(shortXml) byId(childEls(parseXml(shortXml).documentElement,"Tab"),short);
+  if(descXml){ const tbl=childEl(parseXml(descXml).documentElement,"Table");
+    if(tbl) byId(childEls(tbl,"Tab"),desc); }
+  const pick=m=>m?(m["zh-TW"]||m["en-US"]||Object.values(m)[0]||null):null;
+  return {
+    group:n=>pick(groups[n])||n,
+    shortName:id=>pick(short[id]),
+    description:id=>pick(desc[id]),
+    merge(o){ Object.assign(groups,o._g); Object.assign(short,o._s); Object.assign(desc,o._d); },
+    _g:groups,_s:short,_d:desc,
+  };
+}
+
+/* ---------------- tune file ---------------- */
+const PLATFORMS={
+  AMX:{def:"S3",labels:"XECU",display:"Mini X"}, ASX:{def:"S3",labels:"XECU",display:"Super X"},
+  AMX2:{def:"X2",labels:"XECU",display:"Mini XX"}, ASX2:{def:"X2",labels:"XECU",display:"Super XX"},
+  A4X:{def:"CYL4",labels:"SC4ECU",display:"Super X 四缸"}, AZR:{def:"RZR",labels:"RZRECU",display:"Super X RZR"},
+  SXS:{def:"SXS",labels:"SXS",display:"SXS"}, AMG:{def:"SYMGU",labels:"SYMGU",display:"MGU SYM"},
+};
+function parseRows(text){
+  const rows=[];
+  for(const line of text.split("\n")){
+    const vals=line.split(",").map(s=>s.trim()).filter(s=>s!=="").map(s=>Number(s));
+    if(vals.length) rows.push(vals);
+  }
+  return rows;
+}
+function parseTune(xml,fileName){
+  const root=parseXml(xml).documentElement;
+  if(root.tagName!=="AMC_File") throw new Error("這不是 aRacer 調校檔（根元素 "+root.tagName+"）");
+  const need=n=>{ const v=childText(root,n); if(v==null) throw new Error("調校檔缺少 "+n); return v.trim(); };
+  const tables=new Map();
+  const load=(nodes,offset,attached)=>{
+    for(const t of nodes){
+      const id=parseInt(t.getAttribute("absid")); if(isNaN(id)) continue;
+      if(tables.has(id+offset)) continue;
+      tables.set(id+offset,{name:t.getAttribute("name")||"",absId:id+offset,rows:parseRows(t.textContent),attached});
+    }
+  };
+  const tv=childEl(root,"TableValue"); if(!tv) throw new Error("調校檔缺少 TableValue");
+  load(childEls(tv,"Table"),0,false);
+  let symgu=null;
+  const acc=childEl(root,"AccessoryInfo"), att=childEl(root,"Attachment");
+  const later=acc?childEl(acc,"SYMGU"):null, c1=att?childEl(att,"SYMGU"):null;
+  if(later){
+    symgu={cVersion:parseInt(later.getAttribute("c_ver")),visible:later.getAttribute("visible")||"0"};
+    if(symgu.cVersion>=2){ const stv=childEl(later,"TableValue"); if(stv) load(childEls(stv,"Table"),2560,true); }
+    else if(c1){ const inner=childEl(c1,"AMC_File"); const itv=inner?childEl(inner,"TableValue"):null;
+      if(itv) load(childEls(itv,"Table"),0,true); }
+  }else if(c1){
+    symgu={cVersion:1,visible:c1.getAttribute("visible")||"0"};
+    const inner=childEl(c1,"AMC_File"); const itv=inner?childEl(inner,"TableValue"):null;
+    if(itv) load(childEls(itv,"Table"),0,true);
+  }
+  const tableId=need("Table_ID");
+  const parts=tableId.split("_").map(s=>parseInt(s)||0);
+  const origRows=new Map([...tables].map(([id,t])=>[id,t.rows.map(r=>[...r])]));
+  return {
+    xml, origRows,
+    fileName, mapType:need("MAP_Type"), vCode:parseInt(need("V_Code")),
+    cCode:parseInt(need("C_Code")), aCode:parseInt(need("A_Code")),
+    tableId, lastSaveTime:need("LastSaveTime"), carNote:(childText(root,"CarNote")||"").trim(),
+    modelId:(parts[2]||0)&0x7f, tables, symgu,
+  };
+}
+function rawToPhysical(def,raw){
+  let v=(raw-def.offset)/def.gain;
+  if(v>def.max) v=def.max; if(v<def.min) v=def.min;
+  const p=Math.pow(10,Math.min(15,Math.max(0,def.decimals)));
+  const scaled=v*p, whole=Math.trunc(scaled), frac=scaled-whole;
+  return (Math.abs(frac)>=0.5?whole+Math.sign(frac):whole)/p;
+}
+function levelOf(tune,def){
+  const v=def.versions[tune.file.cCode];
+  if(!v||!(v.status==="Enable"||v.status==="En")) return null;
+  return v.levels[tune.file.modelId]??null;
+}
+function axisOf(tune,key){
+  if(!key||key==="0") return null;
+  if(key.includes("Dyna-")){
+    const parts=key.trim().split("-"), id=parseInt(parts[1]);
+    const refDef=tune.defs.get(id), row=tune.file.tables.get(id)?.rows[0];
+    if(!refDef||!row) return null;
+    let n=row.length;
+    for(let i=1;i<row.length;i++) if(row[i]<row[i-1]){ n=i; break; }
+    return {name:parts[2]||"",values:row.slice(0,n).map(r=>rawToPhysical(refDef,r))};
+  }
+  const values=tune.scales.find(key);
+  if(!values) return null;
+  return {name:key.slice(0,key.lastIndexOf("-")),values};
+}
+
+/* ---------------- package assets ---------------- */
+function assetName(name){
+  let base=name.split("/").pop();
+  base=base.substring(base.lastIndexOf("__")+ (base.includes("__")?2:0));
+  return base.replace(/\.(dat|xml|txt)$/i,"");
+}
+async function assetText(name){
+  if(!PKG) return null;
+  const entry=Object.entries(PKG.assets).find(([k])=>assetName(k)===name);
+  if(!entry) return null;
+  const bytes=entry[1];
+  const plain=looksEncrypted(bytes)?await decryptContainer(PKG.key1,PKG.key2,bytes):bytes;
+  return dec.decode(plain).replace(/^﻿/,"");
+}
+/* 車款辨識：Table_ID 四段（品牌_車型_類型_配置）對照 XTune 內的
+   Default_MX_QB_List 車款清單（Manufacture/Model/type，amx 檔名含四段代碼）。 */
+function parseVehicle(qbXml,tableId){
+  if(!qbXml) return null;
+  const segs=tableId.split("_").map(x=>x.padStart(2,"0"));
+  if(segs.length<4) return null;
+  let doc; try{ doc=parseXml(qbXml); }catch{ return null; }
+  let brandModel=null;
+  for(const man of doc.querySelectorAll("Manufacture")){
+    for(const model of man.querySelectorAll(":scope > Model")){
+      for(const t of model.querySelectorAll(":scope > type")){
+        const amx=(t.querySelector("amx")?.textContent||"").trim();
+        const m=amx.match(/^[A-Za-z0-9]+_(\d+)_(\d+)_(\d+)_(\d+)/);
+        if(!m) continue;
+        const codes=m.slice(1).map(x=>x.padStart(2,"0"));
+        const info={brand:man.getAttribute("name")||"",model:model.getAttribute("name")||"",
+          style:(t.querySelector("style_zh")?.textContent||"").trim(),
+          styleDes:(t.querySelector("style_des_zh")?.textContent||"").trim()};
+        if(codes.join("_")===segs.join("_")) return {...info,exact:true};
+        if(codes[0]===segs[0]&&codes[1]===segs[1]&&!brandModel)
+          brandModel={brand:info.brand,model:info.model,style:"",styleDes:"",exact:false};
+      }
+    }
+  }
+  return brandModel;
+}
+async function buildTune(fileBytes,fileName){
+  if(!PKG) throw new Error("請先匯入 XTune 安裝檔（步驟 ①）");
+  const xml=looksEncrypted(fileBytes)
+    ? dec.decode(await decryptContainer(PKG.key1,PKG.key2,fileBytes))
+    : dec.decode(fileBytes);
+  const file=parseTune(xml.replace(/^﻿/,""),fileName);
+  const qbXml=await assetText("Default_MX_QB_List");
+  file.vehicle=parseVehicle(qbXml,file.tableId);
+  file.vehicleListMissing=!qbXml;
+  const plat=PLATFORMS[file.mapType];
+  if(!plat) throw new Error("不認識的調校檔類型："+file.mapType);
+  const defXml=await assetText("ControlFile_"+plat.def);
+  if(!defXml) throw new Error("定義檔裡沒有 ControlFile_"+plat.def+"，請匯入較新版的 XTune 安裝檔");
+  const scaleXml=await assetText("ScaleData");
+  if(!scaleXml) throw new Error("定義檔裡沒有 ScaleData");
+  const defs=parseDefinitions(defXml);
+  const labels=parseLabels(await assetText(plat.labels+"_GroupDes"),
+    await assetText(plat.labels+"_TabShortName"),await assetText(plat.labels+"_ParaAndVarDes"));
+  if(file.symgu){
+    const sXml=await assetText("ControlFile_SYMGU");
+    if(sXml) for(const [id,d] of parseDefinitions(sXml,2560)) defs.set(id,d);
+    labels.merge(parseLabels(await assetText("SYMGU_GroupDes"),
+      await assetText("SYMGU_TabShortName"),await assetText("SYMGU_ParaAndVarDes"),2560));
+  }
+  return {file,plat,defs,scales:parseScales(scaleXml),labels};
+}
+
+/* ---------------- import handlers ---------------- */
+async function importPackage(file){
+  busy("正在讀取 XTune 安裝檔（只讀檔案、不執行裡面的程式）…");
+  const buf=new Uint8Array(await file.arrayBuffer());
+  const found={lib:null,lib32:null,assets:{}};
+  await collectPackage(buf,found);
+  found.lib=found.lib||found.lib32;
+  if(!found.lib) throw new Error("找不到 XTune 程式庫，請給完整的 .xapk / .apks（只有 base.apk 不夠）");
+  const encrypted=Object.values(found.assets).filter(v=>looksEncrypted(v));
+  if(!encrypted.length) throw new Error("安裝檔裡找不到加密的定義檔");
+  const sample=encrypted.sort((a,b)=>a.length-b.length)[0];
+  busy("正在找出定義檔金鑰…");
+  const keys=await findKeys(found.lib,sample);
+  if(!keys) throw new Error("這個 XTune 版本的金鑰讀不出來，請換一個版本再試");
+  PKG={key1:keys.key1,key2:keys.key2,assets:found.assets};
+  try{ await idbSet("pkg",PKG); }catch(e){ console.warn("cache failed",e); }
+  $("pkgState").textContent="✓ 已匯入定義檔（"+Object.keys(found.assets).length+" 個檔案），之後不用再給";
+  $("dropPkg").classList.add("done");
+  status("XTune 定義檔匯入完成。現在把油圖檔拖進步驟 ② 就能看。");
+  if(pendingTune){ const p=pendingTune; pendingTune=null; await openTune(p); }
+}
+let pendingTune=null;
+async function openTune(file){
+  if(!PKG){ pendingTune=file;
+    status("已收到油圖檔「"+file.name+"」，還差步驟 ①：請先匯入 XTune 安裝檔，匯入後會自動開啟這份油圖。","busy");
+    return; }
+  busy("正在解密並解析「"+file.name+"」…");
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const tune=await buildTune(bytes,file.name);
+  if(TUNE && TUNE.file.mapType===tune.file.mapType){
+    status("已讀好「"+file.name+"」，請選擇要怎麼用這份油圖。","busy");
+    showChoice("已經開了「"+TUNE.file.fileName+"」。新檔案「"+file.name+"」要當第二份來比對差異，還是取代第一份？",[
+      {label:"當第二份比對差異",fn:()=>setCompare(tune)},
+      {label:"取代第一份",fn:()=>setPrimary(tune)},
+      {label:"取消",fn:()=>status("已取消，維持原本開啟的油圖。")},
+    ]);
+    return;
+  }
+  setPrimary(tune);
+}
+function setPrimary(tune){
+  TUNE=tune; TUNE2=null; DIFFMODE=false; SELCELL=null; SELANCHOR=null; UNDO.length=0;
+  $("btnDiff").classList.add("hidden"); $("btnDiff").classList.remove("on");
+  $("diffToggleWrap").classList.add("hidden"); $("onlyDiff").checked=false;
+  $("tuneState").textContent="✓ 已開啟："+tune.file.fileName;
+  $("dropTune").classList.add("done");
+  status("油圖開啟完成，共 "+tune.file.tables.size+" 張表"
+    +(tune.file.vehicle?"，車款："+tune.file.vehicle.brand+" "+tune.file.vehicle.model
+      +(tune.file.vehicle.style?"（"+tune.file.vehicle.style+"）":""):"")
+    +"。左邊選表，右邊看熱力圖。");
+  renderAll(true);
+}
+function setCompare(tune){
+  TUNE2=tune;
+  $("tuneState").textContent="✓ 第一份："+TUNE.file.fileName+"　第二份（比對）："+tune.file.fileName;
+  $("diffToggleWrap").classList.remove("hidden");
+  $("btnDiff").classList.remove("hidden");
+  $("dropTune").classList.add("done");
+  status("已載入第二份油圖作比對。左邊清單標了有差異的表，表格上方可以切換看差值。");
+  renderAll(false);
+}
+function showChoice(text,options){
+  const box=$("choice"); box.innerHTML="";
+  const msg=document.createElement("div"); msg.textContent=text; box.appendChild(msg);
+  const row=document.createElement("div"); row.className="row";
+  for(const opt of options){
+    const b=document.createElement("button"); b.className="act"; b.textContent=opt.label;
+    b.onclick=()=>{ box.classList.remove("show"); box.innerHTML=""; opt.fn(); };
+    row.appendChild(b);
+  }
+  box.appendChild(row); box.classList.add("show");
+  box.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+async function handleFiles(files){
+  for(const f of files){
+    try{
+      if(/\.(xapk|apks|apkm|apk|zip)$/i.test(f.name)) await importPackage(f);
+      else await openTune(f);
+    }catch(e){ fail(e); }
+  }
+}
+function wireDrop(id,inputId){
+  const el=$(id), input=$(inputId);
+  el.addEventListener("click",e=>{ if(e.target.tagName!=="A") input.click(); });
+  el.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); input.click(); } });
+  input.addEventListener("change",()=>{ handleFiles([...input.files]); input.value=""; });
+  el.addEventListener("dragover",e=>{ e.preventDefault(); el.classList.add("over"); });
+  el.addEventListener("dragleave",()=>el.classList.remove("over"));
+  el.addEventListener("drop",e=>{ e.preventDefault(); el.classList.remove("over");
+    handleFiles([...e.dataTransfer.files]); });
+}
+wireDrop("dropPkg","filePkg");
+wireDrop("dropTune","fileTune");
+document.addEventListener("dragover",e=>e.preventDefault());
+document.addEventListener("drop",e=>{ e.preventDefault(); handleFiles([...e.dataTransfer.files]); });
+
+/* ---------------- rendering ---------------- */
+const GROUP_ZH={Fuel_Cal:"燃油",Warm_Up_Cal:"暖車補償",Acc_Fuel:"加速補油",Target_AFR:"目標空燃比",
+Closed_Loop_Fuel:"閉迴路燃油修正",Dec_Fuel:"減速補油",Start_Cal:"啟動",Dec_Fuel_Cut:"減速斷油",
+Inj_Angle:"噴油正時",Transient_Fuel:"暫態燃油",Fuel_Sys:"燃油系統",SA_Cal:"點火角",RPM_Limiter:"轉速限制",
+QS_Settings:"快排",Engine_Brake:"引擎煞車",TCS_Cal:"循跡控制",Launch_Control:"起步控制",Pit_Limiter:"維修區限速",
+BackFire:"回火",Sensor_Cal:"感知器校正",TPS_Sys_Cal:"油門系統",Sys_Cal:"系統",Others:"其他",Diag_Cal:"診斷",
+"Idle Settings":"怠速",Wheelie_Cal:"防浮舉",EXUP_Settings:"排氣閥門",NOS_Settings:"氮氣",Turbo_Cal:"渦輪",
+Dual_Injection:"雙噴油嘴",Variable_Intake_Cal:"可變進氣",E_suspension:"電子懸吊",R_Button:"騎乘按鈕",
+Realtime_Power:"即時動力",Inj_Angle_Cal:"噴油正時"};
+const GROUP_ORDER=["Fuel_Cal","Warm_Up_Cal","Acc_Fuel","Target_AFR","Closed_Loop_Fuel","Dec_Fuel","Start_Cal",
+"Dec_Fuel_Cut","Inj_Angle","Transient_Fuel","Fuel_Sys","Fuel_FE","SA_Cal","RPM_Limiter","P_Atm_Cal","MGU_Cal",
+"Gear_Settings","QS_Settings","Engine_Brake","TCS_Cal","Launch_Control","Pit_Limiter","Race_Sys_Setting",
+"Dual_Injection","NOS_Settings","Drag_Settings","Mode_Cal","BackFire","Rollover_Switch","Sensor_Cal",
+"Inlet_Air_Cal","TPS_Sys_Cal","VVA_Cal","E_suspension","MiniTune_Adjust","APP_Adjust","4C_Adjust",
+"iMode_Adjust","Kncok_Cal","Sequential_Cal","EEPROM","Sys_Cal","Others","Diag_Cal"];
+function tableDiffCount(id){
+  if(!TUNE2) return 0;
+  const a=TUNE.file.tables.get(id)?.rows, b=TUNE2.file.tables.get(id)?.rows;
+  if(!a||!b) return -1;
+  let n=0;
+  for(let r=0;r<Math.max(a.length,b.length);r++)
+    for(let c=0;c<Math.max(a[r]?.length||0,b[r]?.length||0);c++)
+      if((a[r]?.[c]??null)!==(b[r]?.[c]??null)) n++;
+  return n;
+}
+function visibleEntries(){
+  const q=$("search").value.trim().toLowerCase(), showAdv=$("showAdv").checked, onlyDiff=$("onlyDiff").checked;
+  let entries=[];
+  for(const def of TUNE.defs.values()){
+    if(def.group==="EEPROM") continue;
+    const raw=TUNE.file.tables.get(def.absId); if(!raw) continue;
+    const lv=raw.attached?(TUNE.file.symgu?.visible==="1"?1:4):levelOf(TUNE,def);
+    entries.push({def,lv,title:TUNE.labels.shortName(def.absId)||def.name,diff:tableDiffCount(def.absId)});
+  }
+  const anyLevel=entries.some(e=>e.lv!=null);
+  entries=entries.filter(e=>{
+    if(anyLevel){ if(e.lv==null) return false; if(!showAdv&&e.lv>1) return false; }
+    if(onlyDiff&&!(e.diff>0)) return false;
+    if(q&&!e.title.toLowerCase().includes(q)&&!e.def.name.toLowerCase().includes(q)&&String(e.def.absId)!==q) return false;
+    return true;
+  });
+  return entries;
+}
+function renderList(){
+  const entries=visibleEntries();
+  const byGroup=new Map();
+  for(const e of entries){
+    if(!byGroup.has(e.def.group)) byGroup.set(e.def.group,[]);
+    byGroup.get(e.def.group).push(e);
+  }
+  const groups=[...byGroup.entries()].sort((a,b)=>{
+    const ia=GROUP_ORDER.indexOf(a[0]), ib=GROUP_ORDER.indexOf(b[0]);
+    return (ia<0?999:ia)-(ib<0?999:ib);
+  });
+  const list=$("tableList"); list.innerHTML="";
+  if(!entries.length){ list.innerHTML='<p style="color:var(--muted);font-size:13px">沒有符合的表，試著打開「顯示進階表」或換個搜尋字。</p>'; return; }
+  for(const [group,items] of groups){
+    const h=document.createElement("div"); h.className="group";
+    h.textContent=GROUP_ZH[group]||TUNE.labels.group(group); list.appendChild(h);
+    for(const e of items){
+      const b=document.createElement("button");
+      b.className="titem"+(SEL===e.def.absId?" sel":"");
+      const size=e.def.kind==="D1"?"單值":e.def.kind==="D2"?e.def.sizeX+" 格":e.def.sizeX+"×"+e.def.sizeY;
+      b.innerHTML="";
+      const t=document.createElement("span"); t.textContent=e.title; b.appendChild(t);
+      if(TUNE2&&e.diff>0){ const s=document.createElement("span"); s.className="diff";
+        s.textContent="　Δ"+e.diff; b.appendChild(s); }
+      const sm=document.createElement("small");
+      sm.textContent=e.def.name+" · #"+e.def.absId+" · "+size+(e.def.unit?" · "+e.def.unit:"");
+      b.appendChild(sm);
+      b.onclick=()=>{ SEL=e.def.absId; SELCELL=null; SELANCHOR=null; renderList(); renderTable(); };
+      list.appendChild(b);
+    }
+  }
+}
+function fmt(v,decimals){
+  if(v==null||isNaN(v)) return "";
+  return Number(v.toFixed(Math.max(decimals,0))).toString();
+}
+function fmtAxis(v){ return Math.abs(v)>=1000?Math.round(v).toLocaleString():fmt(v,2); }
+function currentGrid(){
+  const def=TUNE.defs.get(SEL), raw=TUNE.file.tables.get(SEL);
+  const ax=axisOf(TUNE,def.scaleX), ay=axisOf(TUNE,def.scaleY);
+  const cols=ax?ax.values.length:(def.sizeX||1);
+  const rows=ay?ay.values.length:(def.sizeY||1);
+  const raw2=TUNE2?.file.tables.get(SEL)?.rows;
+  const values=[];
+  for(let r=0;r<rows;r++){ const row=[];
+    for(let c=0;c<cols;c++){
+      const rv=raw.rows[r]?.[c];
+      let v=rv==null?null:rawToPhysical(def,rv);
+      if(DIFFMODE&&TUNE2){
+        const rv2=raw2?.[r]?.[c];
+        v=(v==null||rv2==null)?null:rawToPhysical(def,rv2)-v;
+      }
+      row.push(v);
+    } values.push(row);
+  }
+  return {def,ax,ay,cols,rows,values};
+}
+/* ---------------- 稀薄 / 過濃區標示 ----------------
+   燃油修正 % 表：數值越低噴油越少（相對越稀），越高噴油越多（相對越濃）。
+   AFR 表：數值越高越稀，越低越濃。
+   另偵測鄰居落差點：稀薄看「凹陷點」，過濃看「突起點」。 */
+function markMode(def,kind){
+  if(DIFFMODE) return null;
+  if(def.unit==="AFR") return kind==="lean"
+    ? {type:"afr",defThresh:14.7,dir:"above",unit:"AFR",step:0.1,gap:0.8,sevGap:0.8}
+    : {type:"afr",defThresh:12.5,dir:"below",unit:"AFR",step:0.1,gap:0.8,sevGap:0.8};
+  if(def.unit==="%"&&/Fuel|VM/i.test(def.group+" "+def.name)) return kind==="lean"
+    ? {type:"fuel",defThresh:95,dir:"below",unit:"%",step:1,gap:8,sevGap:10}
+    : {type:"fuel",defThresh:105,dir:"above",unit:"%",step:1,gap:8,sevGap:10};
+  return null;
+}
+function leanMode(def){ return markMode(def,"lean"); }
+function analyzeMark(def,ax,ay,values,kind){
+  const mode=markMode(def,kind); if(!mode) return null;
+  const thresh=(kind==="lean"?LEAN_THRESH:RICH_THRESH)[mode.type]??mode.defThresh;
+  const cells=[]; let total=0;
+  values.forEach((row,r)=>row.forEach((v,c)=>{
+    if(v==null) return; total++;
+    const nb=[];
+    for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nv=values[r+dr]?.[c+dc]; if(nv!=null) nb.push(nv);
+    }
+    const avg=nb.length?nb.reduce((a,b)=>a+b,0)/nb.length:null;
+    const spike=avg!=null&&(mode.dir==="below"?avg-v>=mode.gap:v-avg>=mode.gap);
+    const hit=mode.dir==="below"?v<thresh:v>thresh;
+    const sev=!hit?0:(mode.dir==="below"?(v<thresh-mode.sevGap?2:1):(v>thresh+mode.sevGap?2:1));
+    if(hit||spike) cells.push({r,c,v,sev,spike,
+      x:ax?fmtAxis(ax.values[c]):String(c+1), y:ay?fmtAxis(ay.values[r]):String(r+1)});
+  }));
+  const hitCells=cells.filter(x=>x.sev>0);
+  const worst=[...hitCells].sort((a,b)=>mode.dir==="below"?a.v-b.v:b.v-a.v).slice(0,10);
+  const spikes=cells.filter(x=>x.spike);
+  return {kind,mode,thresh,cells,hitCells,worst,spikes,total,
+    byPos:new Map(cells.map(x=>[x.r+","+x.c,x]))};
+}
+function renderMarkPanel(def,ax,ay,mark,kind){
+  const panel=$(kind==="lean"?"leanPanel":"richPanel");
+  const wrap=$(kind==="lean"?"leanThreshWrap":"richThreshWrap");
+  const on=kind==="lean"?LEAN:RICH;
+  if(!on){ panel.classList.add("hidden"); wrap.classList.add("hidden"); return; }
+  panel.classList.remove("hidden");
+  const label=kind==="lean"?"稀薄":"過濃";
+  if(!mark){
+    wrap.classList.add("hidden");
+    panel.innerHTML="";
+    panel.textContent=`這張表不是燃油修正 % 或 AFR 表，無法用${label}標準標示。請切到燃油表（例如 D3Cyl1_VM_TPS_F）或目標 AFR 表再看。`;
+    return;
+  }
+  wrap.classList.remove("hidden");
+  const input=$(kind==="lean"?"leanThresh":"richThresh");
+  input.step=mark.mode.step; input.value=mark.thresh;
+  $(kind==="lean"?"leanUnit":"richUnit").textContent=
+    mark.mode.unit+(mark.mode.dir==="below"?" 以下":" 以上");
+  const pct=mark.total?Math.round(mark.hitCells.length/mark.total*1000)/10:0;
+  const sevThresh=mark.mode.dir==="below"?mark.thresh-mark.mode.sevGap:mark.thresh+mark.mode.sevGap;
+  const spikeName=kind==="lean"?"凹陷點":"突起點";
+  panel.innerHTML="";
+  const head=document.createElement("div");
+  head.innerHTML=`<b>${label}區標示</b>：`;
+  head.appendChild(document.createTextNode(
+    (mark.mode.type==="fuel"
+      ? `燃油修正${mark.mode.dir==="below"?"低於":"高於"} ${mark.thresh}% 的格子共 ${mark.hitCells.length} 格（占 ${pct}%），`
+        +(kind==="lean"?"橘框為偏稀、紅框斜紋為明顯偏稀":"藍框為偏濃、深紫框斜紋為明顯過濃")
+        +`（${mark.mode.dir==="below"?"低於":"高於"} ${sevThresh}%）。`
+      : `AFR ${mark.mode.dir==="below"?"低於":"高於"} ${mark.thresh} 的格子共 ${mark.hitCells.length} 格（占 ${pct}%），`
+        +(kind==="lean"?"橘框為偏稀、紅框斜紋為明顯偏稀":"藍框為偏濃、深紫框斜紋為明顯過濃")
+        +`（${mark.mode.dir==="below"?"低於":"高於"} ${fmt(sevThresh,1)}）。`)));
+  if(mark.spikes.length) head.appendChild(document.createTextNode(
+    ` ${kind==="lean"?"紫色":"綠色"}虛線框是「${spikeName}」共 ${mark.spikes.length} 格：比周圍鄰居突然${kind==="lean"?"變稀":"變濃"}很多，是最值得先檢查的地方。`));
+  panel.appendChild(head);
+  if(mark.worst.length){
+    const items=document.createElement("div"); items.className="leanItems";
+    const lab=document.createElement("span");
+    lab.textContent=(kind==="lean"?"最稀的格子":"最濃的格子")+"（點了跳過去）：";
+    items.appendChild(lab);
+    for(const w of mark.worst){
+      const b=document.createElement("button");
+      b.textContent=`${ax?ax.name:"欄"} ${w.x} · ${ay?ay.name:"列"} ${w.y} → ${fmt(w.v,def.decimals)}${mark.mode.unit==="%"?"%":" "+mark.mode.unit}${w.spike?(kind==="lean"?" ◆":" ▲"):""}`;
+      b.onclick=()=>{
+        const td=document.querySelector(`#gridWrap td[data-r="${w.r}"][data-c="${w.c}"]`);
+        if(!td) return;
+        td.scrollIntoView({block:"center",inline:"center",behavior:"smooth"});
+        td.classList.add("flash"); setTimeout(()=>td.classList.remove("flash"),1600);
+      };
+      items.appendChild(b);
+    }
+    panel.appendChild(items);
+  }
+  const note=document.createElement("div"); note.className="note";
+  note.textContent=mark.mode.type==="fuel"
+    ? (kind==="lean"
+      ? "注意：這是依燃油修正 % 的相對標示（% 越低噴油越少）。實際空燃比還要看目標 AFR 與寬域感知器實測；低油門/收油區修正偏低有時是刻意的，不一定真的稀薄燃燒。門檻可以自己改。"
+      : "注意：這是依燃油修正 % 的相對標示（% 越高噴油越多）。高負載區刻意加濃來出力、降溫很常見，不一定是問題；實際空燃比要以寬域感知器實測為準。門檻可以自己改。")
+    : "注意：這是目標 AFR 的標示，實際空燃比要以寬域感知器實測為準。門檻可以自己改。";
+  panel.appendChild(note);
+}
+
+/* ---------------- 手動調整 + 燃燒色階 ----------------
+   顏色照稀薄↔過濃變換：燃油 % 低=紅（稀）→ 100% 淡綠 → 高=紫藍（濃）；
+   AFR 高=紅（稀）→ 低=紫藍（濃）。 */
+function burnColor(def,v){
+  const stops=def.unit==="AFR"
+    ? [[11,"#311b92"],[11.7,"#5e35b1"],[12.5,"#90caf9"],[13.5,"#c8e6c9"],[14.7,"#fb8c00"],[15.5,"#e53935"],[16.5,"#b71c1c"]]
+    : [[70,"#b71c1c"],[85,"#e53935"],[95,"#fb8c00"],[100,"#c8e6c9"],[105,"#90caf9"],[115,"#5e35b1"],[125,"#311b92"]];
+  const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+  if(v<=stops[0][0]) return stops[0][1];
+  for(let i=1;i<stops.length;i++){
+    if(v<=stops[i][0]){
+      const [v0,c0]=stops[i-1],[v1,c1]=stops[i],t=(v-v0)/(v1-v0);
+      const a=rgb(c0),b=rgb(c1);
+      return `rgb(${a.map((x,j)=>Math.round(x+(b[j]-x)*t)).join(",")})`;
+    }
+  }
+  return stops[stops.length-1][1];
+}
+function isDarkColor(c){
+  const m=c.match(/\d+/g); if(!m) return false;
+  const [r,g,b]=c.startsWith("#")?[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)):m.map(Number);
+  return (0.299*r+0.587*g+0.114*b)<110;
+}
+function burnMode(def){ return !DIFFMODE&&!!markMode(def,"lean"); }
+function editedCount(){
+  if(!TUNE) return 0; let n=0;
+  for(const [id,t] of TUNE.file.tables){
+    const orig=TUNE.file.origRows.get(id); if(!orig) continue;
+    t.rows.forEach((row,r)=>row.forEach((v,c)=>{ if(orig[r]?.[c]!==v) n++; }));
+  }
+  return n;
+}
+function selRange(){
+  if(!SELCELL) return null;
+  const a=SELANCHOR||SELCELL;
+  return {r1:Math.min(a.r,SELCELL.r),r2:Math.max(a.r,SELCELL.r),
+          c1:Math.min(a.c,SELCELL.c),c2:Math.max(a.c,SELCELL.c)};
+}
+function clampRaw(def,raw){
+  const maxRaw=def.cellBytes>=1&&def.cellBytes<=4?Math.pow(256,def.cellBytes)-1:65535;
+  let r=Math.max(0,Math.min(maxRaw,Math.round(raw)));
+  const lo=Math.ceil(def.min*def.gain+def.offset-1e-9);
+  const hi=Math.floor(def.max*def.gain+def.offset+1e-9);
+  if(hi>=lo) r=Math.max(lo,Math.min(hi,r));
+  return r;
+}
+function applyEdit(mutator){
+  if(!EDIT||DIFFMODE||SEL==null||!SELCELL) return;
+  const def=TUNE.defs.get(SEL), tbl=TUNE.file.tables.get(SEL);
+  const range=selRange(), changes=[];
+  for(let r=range.r1;r<=range.r2;r++) for(let c=range.c1;c<=range.c2;c++){
+    const old=tbl.rows[r]?.[c]; if(old==null) continue;
+    const nv=clampRaw(def,mutator(old,def));
+    if(nv!==old){ changes.push({r,c,old}); tbl.rows[r][c]=nv; }
+  }
+  if(changes.length){ UNDO.push({absId:SEL,changes}); renderTable(); }
+}
+/* 直接在格子裡輸入：確認後整表重繪（色階/統計即時更新）並把焦點移到目標格。
+   輸入值依 ECU 最小格距取整（raw 轉換），例如輸入 88.5 可能顯示 88.3，屬正常。 */
+function focusCell(r,c){
+  const inp=document.querySelector(`#gridWrap input.cellIn[data-r="${r}"][data-c="${c}"]`);
+  if(inp){ inp.focus(); inp.select();
+    inp.scrollIntoView({block:"nearest",inline:"nearest"}); }
+}
+function commitCellText(absId,def,r,c,text){
+  const val=parseFloat(String(text).replace(/[%％,\s]/g,""));
+  if(!isFinite(val)) return false;
+  const tbl=TUNE.file.tables.get(absId), old=tbl?.rows[r]?.[c];
+  if(old==null) return false;
+  const nv=clampRaw(def,val*def.gain+def.offset);
+  if(nv!==old){ UNDO.push({absId,changes:[{r,c,old}]}); tbl.rows[r][c]=nv; }
+  return true;
+}
+function commitAndGo(absId,def,r,c,text,target){
+  commitCellText(absId,def,r,c,text); // 無效輸入直接捨棄、還原原值
+  if(target){ SELCELL={...target}; SELANCHOR={...target}; }
+  renderTable();
+  if(target&&absId===SEL) focusCell(target.r,target.c);
+}
+function pasteBlock(absId,def,r0,c0,text){
+  const lines=text.replace(/\r\n?/g,"\n").replace(/\n+$/,"").split("\n");
+  const grid=lines.map(line=>line.includes("\t")?line.split("\t"):line.split(","));
+  if(grid.length===1&&grid[0].length===1) return false; // 單一數字照常貼進格子
+  const tbl=TUNE.file.tables.get(absId); if(!tbl) return true;
+  const changes=[];
+  grid.forEach((row,dr)=>row.forEach((cell,dc)=>{
+    const r=r0+dr,c=c0+dc, old=tbl.rows[r]?.[c];
+    if(old==null||cell.trim()==="") return;
+    const val=parseFloat(cell.replace(/[%％,\s]/g,""));
+    if(!isFinite(val)) return;
+    const nv=clampRaw(def,val*def.gain+def.offset);
+    if(nv!==old){ changes.push({r,c,old}); tbl.rows[r][c]=nv; }
+  }));
+  if(changes.length) UNDO.push({absId,changes}); // 整片一次復原
+  SELCELL={r:r0,c:c0}; SELANCHOR={r:r0,c:c0};
+  renderTable();
+  if(absId===SEL) focusCell(r0,c0);
+  if(changes.length) status(`已貼上並填入 ${changes.length} 格（按「復原」可一次還原整片）。`);
+  return true;
+}
+function updateEditBar(def,ax,ay,values){
+  const bar=$("editBar");
+  bar.classList.toggle("hidden",!EDIT);
+  document.body.classList.toggle("editing",EDIT);
+  if(!EDIT) return;
+  const n=editedCount();
+  $("editCount").textContent=n?`已調整 ${n} 格（底線標記）`:"尚未調整";
+  $("btnUndo").disabled=!UNDO.length;
+  $("btnResetEdits").disabled=!n;
+  $("btnDownloadTune").disabled=!n;
+  for(const id of ["btnMinus5","btnMinus1","btnPlus1","btnPlus5","btnSetVal"])
+    $(id).disabled=DIFFMODE||!SELCELL;
+  $("editUnit").textContent=def.unit||"";
+  if(DIFFMODE){ $("editInfo").textContent="差值模式不能調整，請先切回一般顯示"; return; }
+  if(!SELCELL){ $("editInfo").textContent="直接點格子輸入數字（Enter 往下、Tab 往右、方向鍵移動，也可從 Excel 貼上一整片；Shift+點選可選範圍用下方按鈕一起調整）"; return; }
+  const range=selRange();
+  const v=values[SELCELL.r]?.[SELCELL.c];
+  const pos=(ay?ay.name+" "+fmtAxis(ay.values[SELCELL.r])+"　":"")+(ax?ax.name+" "+fmtAxis(ax.values[SELCELL.c]):"");
+  const size=(range.r2-range.r1+1)*(range.c2-range.c1+1);
+  $("editInfo").textContent=pos+"　目前 "+(v==null?"—":fmt(v,def.decimals)+(def.unit?" "+def.unit:""))
+    +(size>1?`　（已選 ${size} 格）`:"");
+  if(document.activeElement!==$("editValue")) $("editValue").value=v==null?"":fmt(v,def.decimals);
+}
+async function downloadEditedTune(){
+  if(!TUNE||!PKG) return;
+  const n=editedCount(); if(!n) return;
+  const doc=parseXml(TUNE.file.xml);
+  const root=doc.documentElement;
+  const tv=childEl(root,"TableValue");
+  const byAbsId=new Map();
+  for(const t of childEls(tv,"Table")) byAbsId.set(parseInt(t.getAttribute("absid")),t);
+  let skipped=0;
+  for(const [id,t] of TUNE.file.tables){
+    const orig=TUNE.file.origRows.get(id);
+    const changed=orig&&t.rows.some((row,r)=>row.some((v,c)=>orig[r]?.[c]!==v));
+    if(!changed) continue;
+    const node=t.attached?null:byAbsId.get(id);
+    if(!node){ skipped++; continue; }
+    node.textContent="\n"+t.rows.map(row=>row.join(",")+",\n").join("");
+  }
+  const lst=childEl(root,"LastSaveTime");
+  if(lst){
+    const d=new Date(), pad=x=>String(x).padStart(2,"0");
+    let h=d.getHours(); const ap=h>=12?"PM":"AM"; h=h%12||12;
+    lst.textContent=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(h)}:${pad(d.getMinutes())} ${ap}`;
+  }
+  const xml=new XMLSerializer().serializeToString(doc);
+  const text=await encryptContainer(PKG.key1,PKG.key2,new TextEncoder().encode(xml));
+  const ext=TUNE.file.mapType.toLowerCase();
+  const name=TUNE.file.fileName.replace(/\.[^.]+$/,"")+"_edited."+ext;
+  const blob=new Blob([text],{type:"text/plain"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download=name; a.click();
+  URL.revokeObjectURL(a.href);
+  status("已下載調整後的油圖檔「"+name+"」"+(skipped?`（注意：${skipped} 張附加表無法寫回，未包含其調整）`:"")
+    +"。寫入 ECU 前請先備份原檔並確認數值。");
+}
+function renderTable(){
+  if(SEL==null||!TUNE.defs.has(SEL)) return;
+  const {def,ax,ay,values}=currentGrid();
+  const title=TUNE.labels.shortName(def.absId)||def.name;
+  $("vTitle").textContent=title+(DIFFMODE?"（差值）":"");
+  const desc=TUNE.labels.description(def.absId);
+  $("vDesc").textContent=[
+    def.name+" · 表號 "+def.absId,
+    def.kind==="D3"?def.sizeX+"×"+def.sizeY:def.kind,
+    def.unit?"單位 "+def.unit:"",
+    "範圍 "+fmt(def.min,def.decimals)+" ~ "+fmt(def.max,def.decimals),
+    ax?"橫軸 "+ax.name:"", ay?"縱軸 "+ay.name:"",
+    desc||"",
+  ].filter(Boolean).join("　·　");
+  const lean=LEAN?analyzeMark(def,ax,ay,values,"lean"):null;
+  const rich=RICH?analyzeMark(def,ax,ay,values,"rich"):null;
+  renderMarkPanel(def,ax,ay,lean,"lean");
+  renderMarkPanel(def,ax,ay,rich,"rich");
+  let min=Infinity,max=-Infinity;
+  for(const row of values) for(const v of row) if(v!=null){ min=Math.min(min,v); max=Math.max(max,v); }
+  if(!isFinite(min)){ min=0; max=1; }
+  $("legMin").textContent=fmt(min,def.decimals)+(def.unit?" "+def.unit:"");
+  $("legMax").textContent=fmt(max,def.decimals)+(def.unit?" "+def.unit:"");
+  const useBurn=(LEAN||RICH||EDIT)&&burnMode(def);
+  $("burnLegend").classList.toggle("hidden",!useBurn);
+  updateEditBar(def,ax,ay,values);
+  const color=v=>{
+    if(v==null) return "#333";
+    if(useBurn) return burnColor(def,v);
+    if(DIFFMODE){
+      const m=Math.max(Math.abs(min),Math.abs(max),1e-9), t=v/m;
+      return t>=0?`hsl(15,90%,${88-Math.abs(t)*38}%)`:`hsl(215,90%,${88-Math.abs(t)*38}%)`;
+    }
+    const t=max>min?(v-min)/(max-min):0.5;
+    return `hsl(${220-t*205},85%,${62-t*7}%)`;
+  };
+  const tbl=document.createElement("table"); tbl.className="grid";
+  const thead=document.createElement("thead"), htr=document.createElement("tr");
+  const corner=document.createElement("th");
+  corner.textContent=(ay?ay.name:"")+" \\ "+(ax?ax.name:"");
+  htr.appendChild(corner);
+  for(let c=0;c<values[0].length;c++){
+    const th=document.createElement("th");
+    th.textContent=ax?fmtAxis(ax.values[c]):String(c+1);
+    htr.appendChild(th);
+  }
+  thead.appendChild(htr); tbl.appendChild(thead);
+  const tbody=document.createElement("tbody");
+  values.forEach((row,r)=>{
+    const tr=document.createElement("tr");
+    const th=document.createElement("th");
+    th.textContent=ay?fmtAxis(ay.values[r]):(ax?"":String(r+1));
+    tr.appendChild(th);
+    row.forEach((v,c)=>{
+      const td=document.createElement("td");
+      td.dataset.r=r; td.dataset.c=c;
+      td.style.background=color(v);
+      const lc=lean?.byPos.get(r+","+c), rc=rich?.byPos.get(r+","+c);
+      if(lc){ if(lc.sev===1) td.classList.add("lean1");
+              if(lc.sev===2) td.classList.add("lean2");
+              if(lc.spike) td.classList.add("dip"); }
+      if(rc){ if(rc.sev===1) td.classList.add("rich1");
+              if(rc.sev===2) td.classList.add("rich2");
+              if(rc.spike) td.classList.add("peak"); }
+      if(useBurn&&v!=null&&isDarkColor(td.style.background)) td.style.color="#fff";
+      const orig=TUNE.file.origRows.get(SEL)?.[r]?.[c];
+      const rawNow=TUNE.file.tables.get(SEL)?.rows[r]?.[c];
+      if(orig!=null&&rawNow!=null&&orig!==rawNow) td.classList.add("edited");
+      if(EDIT&&SELCELL){
+        const range=selRange();
+        if(r>=range.r1&&r<=range.r2&&c>=range.c1&&c<=range.c2) td.classList.add("inrange");
+        if(r===SELCELL.r&&c===SELCELL.c) td.classList.add("selcell");
+      }
+      td.onclick=e=>{
+        if(!EDIT||DIFFMODE) return;
+        if(e.target.classList?.contains("cellIn")&&!e.shiftKey) return; // 點輸入框不重繪，免得失去焦點
+        if(e.shiftKey&&SELANCHOR){ SELCELL={r,c}; }
+        else { SELCELL={r,c}; SELANCHOR={r,c}; }
+        renderTable();
+      };
+      if(EDIT&&!DIFFMODE&&v!=null){
+        const absId=SEL, origText=fmt(v,def.decimals);
+        const nRows=values.length, nCols=values[0].length;
+        const inp=document.createElement("input");
+        inp.className="cellIn"; inp.type="text"; inp.inputMode="decimal";
+        inp.dataset.r=r; inp.dataset.c=c; inp.value=origText;
+        inp.setAttribute("aria-label",
+          (ay?ay.name+" "+fmtAxis(ay.values[r])+" ":"")+(ax?ax.name+" "+fmtAxis(ax.values[c])+" ":"")
+          +"目前 "+origText+(def.unit?" "+def.unit:"")+"，輸入數字後按 Enter 確認");
+        let done=false;
+        inp.addEventListener("mousedown",e=>{ if(e.shiftKey){ e.preventDefault();
+          const ae=document.activeElement; // Shift+點選範圍不搶焦點；先確認別格未送出的輸入
+          if(ae?.classList?.contains("cellIn")&&ae!==inp) ae.blur();
+        }});
+        inp.addEventListener("focus",()=>{
+          SELCELL={r,c}; SELANCHOR={r,c};
+          document.querySelectorAll("#gridWrap td.selcell,#gridWrap td.inrange")
+            .forEach(x=>x.classList.remove("selcell","inrange"));
+          td.classList.add("selcell");
+          updateEditBar(def,ax,ay,values);
+          inp.select();
+        });
+        inp.addEventListener("keydown",e=>{
+          const go=target=>{ done=true; commitAndGo(absId,def,r,c,inp.value,target); };
+          if(e.key==="Enter"){ e.preventDefault(); go({r:Math.min(nRows-1,r+1),c}); }
+          else if(e.key==="Tab"){ e.preventDefault();
+            if(e.shiftKey) go(c>0?{r,c:c-1}:r>0?{r:r-1,c:nCols-1}:{r,c});
+            else go(c<nCols-1?{r,c:c+1}:r<nRows-1?{r:r+1,c:0}:{r,c});
+          }
+          else if(e.key==="ArrowUp"){ e.preventDefault(); go({r:Math.max(0,r-1),c}); }
+          else if(e.key==="ArrowDown"){ e.preventDefault(); go({r:Math.min(nRows-1,r+1),c}); }
+          else if(e.key==="ArrowLeft"&&inp.selectionStart===0){
+            e.preventDefault(); go(c>0?{r,c:c-1}:r>0?{r:r-1,c:nCols-1}:{r,c});
+          }
+          else if(e.key==="ArrowRight"&&inp.selectionEnd===inp.value.length){
+            e.preventDefault(); go(c<nCols-1?{r,c:c+1}:r<nRows-1?{r:r+1,c:0}:{r,c});
+          }
+          else if(e.key==="Escape"){ e.preventDefault(); inp.value=origText; inp.select(); }
+        });
+        inp.addEventListener("paste",e=>{
+          const text=e.clipboardData?.getData("text")||"";
+          if(/[\t\n]/.test(text.trim())&&pasteBlock(absId,def,r,c,text)){
+            done=true; e.preventDefault();
+          } // 單一數字不攔截，照常貼進格子再確認
+        });
+        inp.addEventListener("blur",()=>{
+          if(done||inp.value===origText) return;
+          const text=inp.value;
+          // 延後確認：若焦點移到另一格，重繪後把焦點還給那一格，不打斷連續輸入
+          setTimeout(()=>{
+            const ae=document.activeElement;
+            const target=ae?.classList?.contains("cellIn")
+              ? {r:+ae.dataset.r,c:+ae.dataset.c} : null;
+            if(!commitCellText(absId,def,r,c,text)){ inp.value=origText; return; }
+            if(target){ SELCELL={...target}; SELANCHOR={...target}; }
+            renderTable();
+            if(target&&absId===SEL) focusCell(target.r,target.c);
+          },0);
+        });
+        td.appendChild(inp);
+      }else{
+        td.textContent=v==null?"—":(DIFFMODE&&v>0?"+":"")+fmt(v,def.decimals);
+      }
+      td.onmouseenter=()=>{
+        $("cellInfo").textContent=
+          (ay?ay.name+" "+fmtAxis(ay.values[r])+"　":"")+
+          (ax?ax.name+" "+fmtAxis(ax.values[c])+"　":"")+
+          "→ "+(v==null?"無資料":(DIFFMODE&&v>0?"+":"")+fmt(v,def.decimals)+(def.unit?" "+def.unit:""))+
+          (lc?(lc.sev===2?"　⚠ 明顯偏稀":lc.sev===1?"　偏稀":"")+(lc.spike?"　◆ 凹陷點（比鄰居突然變稀）":""):"")+
+          (rc?(rc.sev===2?"　⚠ 明顯過濃":rc.sev===1?"　偏濃":"")+(rc.spike?"　▲ 突起點（比鄰居突然變濃）":""):"");
+      };
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  tbl.appendChild(tbody);
+  const wrap=$("gridWrap"); wrap.innerHTML=""; wrap.appendChild(tbl);
+}
+function renderMeta(){
+  const f=TUNE.file, m=$("meta"); m.innerHTML=""; m.style.display="flex";
+  const chips=[["檔案",f.fileName]];
+  if(f.vehicle){
+    chips.push(["品牌",f.vehicle.brand],["車型",f.vehicle.model]);
+    if(f.vehicle.style) chips.push(["配置",f.vehicle.style+(f.vehicle.styleDes?"（"+f.vehicle.styleDes+"）":"")]);
+    else chips.push(["配置","清單中無此配置代碼"]);
+  }else if(f.vehicleListMissing){
+    chips.push(["車款","請重新匯入 XTune 安裝檔（步驟 ①）取得車款清單"]);
+  }else{
+    chips.push(["車款","清單中找不到（Table_ID "+f.tableId+"）"]);
+  }
+  chips.push(["ECU",TUNE.plat.display+"（"+f.mapType+"）"],
+    ["版本","V"+f.vCode+" / C"+f.cCode+" / A"+f.aCode],
+    ["Table_ID",f.tableId],["存檔時間",f.lastSaveTime],["表數",String(f.tables.size)]);
+  if(f.carNote) chips.push(["備註",f.carNote]);
+  if(TUNE2){
+    chips.push(["比對檔案",TUNE2.file.fileName]);
+    const v2=TUNE2.file.vehicle;
+    if(v2&&(v2.brand!==f.vehicle?.brand||v2.model!==f.vehicle?.model))
+      chips.push(["比對車款",v2.brand+" "+v2.model]);
+  }
+  for(const [k,v] of chips){
+    const s=document.createElement("span"); s.className="chip";
+    s.innerHTML="<b></b> "; s.querySelector("b").textContent=k;
+    s.appendChild(document.createTextNode(v)); m.appendChild(s);
+  }
+}
+function pickDefaultTable(){
+  let best=null,bestScore=-1;
+  for(const def of TUNE.defs.values()){
+    if(!TUNE.file.tables.has(def.absId)||def.group==="EEPROM") continue;
+    const lv=levelOf(TUNE,def);
+    let score=0;
+    if(def.kind==="D3") score+=10;
+    if(def.group==="Fuel_Cal") score+=20;
+    if(/VM|Fuel/i.test(def.name)) score+=15;
+    if(/TPS/i.test(def.name)) score+=8;
+    if(def.unit==="%") score+=6;
+    if(lv===1) score+=5;
+    score+=Math.min(def.sizeX*def.sizeY,2000)/1000;
+    if(score>bestScore){ bestScore=score; best=def.absId; }
+  }
+  return best;
+}
+function renderAll(resetSel=false){
+  $("layout").style.display="grid";
+  renderMeta();
+  if(resetSel||SEL==null||!TUNE.defs.has(SEL)) SEL=pickDefaultTable();
+  renderList(); renderTable();
+}
+$("search").addEventListener("input",renderList);
+$("showAdv").addEventListener("change",renderList);
+$("onlyDiff").addEventListener("change",renderList);
+$("btnDiff").addEventListener("click",()=>{
+  DIFFMODE=!DIFFMODE; $("btnDiff").classList.toggle("on",DIFFMODE); renderTable();
+});
+function gridTsv(sep){
+  const {def,ax,ay,values}=currentGrid();
+  const lines=[[(ay?ay.name:"")+"\\"+(ax?ax.name:""),
+    ...values[0].map((_,c)=>ax?fmtAxis(ax.values[c]):c+1)].join(sep)];
+  values.forEach((row,r)=>lines.push([ay?fmtAxis(ay.values[r]):r+1,
+    ...row.map(v=>v==null?"":fmt(v,def.decimals))].join(sep)));
+  return lines.join("\n");
+}
+$("leanToggle").addEventListener("change",e=>{ LEAN=e.target.checked;
+  $("leanToggleWrap").classList.toggle("on",LEAN); renderTable(); });
+$("leanThresh").addEventListener("change",e=>{
+  const def=TUNE?.defs.get(SEL); const mode=def?markMode(def,"lean"):null;
+  const val=parseFloat(e.target.value);
+  if(mode&&isFinite(val)) LEAN_THRESH[mode.type]=val;
+  renderTable();
+});
+$("richToggle").addEventListener("change",e=>{ RICH=e.target.checked;
+  $("richToggleWrap").classList.toggle("on",RICH); renderTable(); });
+$("richThresh").addEventListener("change",e=>{
+  const def=TUNE?.defs.get(SEL); const mode=def?markMode(def,"rich"):null;
+  const val=parseFloat(e.target.value);
+  if(mode&&isFinite(val)) RICH_THRESH[mode.type]=val;
+  renderTable();
+});
+$("editToggle").addEventListener("change",e=>{ EDIT=e.target.checked;
+  $("editToggleWrap").classList.toggle("on",EDIT); renderTable(); });
+$("btnMinus5").addEventListener("click",()=>applyEdit(old=>old-5));
+$("btnMinus1").addEventListener("click",()=>applyEdit(old=>old-1));
+$("btnPlus1").addEventListener("click",()=>applyEdit(old=>old+1));
+$("btnPlus5").addEventListener("click",()=>applyEdit(old=>old+5));
+$("btnSetVal").addEventListener("click",()=>{
+  const val=parseFloat($("editValue").value);
+  if(isFinite(val)) applyEdit((old,def)=>val*def.gain+def.offset);
+});
+$("editValue").addEventListener("keydown",e=>{ if(e.key==="Enter") $("btnSetVal").click(); });
+$("btnUndo").addEventListener("click",()=>{
+  const last=UNDO.pop(); if(!last) return;
+  const tbl=TUNE.file.tables.get(last.absId);
+  for(const ch of last.changes) tbl.rows[ch.r][ch.c]=ch.old;
+  SEL=last.absId; renderList(); renderTable();
+});
+$("btnResetEdits").addEventListener("click",()=>{
+  showChoice("要還原全部調整，回到原檔數值嗎？",[
+    {label:"確定還原全部",fn:()=>{
+      for(const [id,t] of TUNE.file.tables){
+        const orig=TUNE.file.origRows.get(id);
+        if(orig) t.rows=orig.map(r=>[...r]);
+      }
+      UNDO.length=0; renderTable();
+    }},
+    {label:"取消",fn:()=>{}},
+  ]);
+});
+$("btnDownloadTune").addEventListener("click",()=>{
+  const n=editedCount(); if(!n) return;
+  showChoice(`要下載調整過的油圖檔嗎？（共調整 ${n} 格）這是修改過的調校檔，寫入 ECU 前請先備份原檔、確認數值，建議由專業人員確認後再使用。`,[
+    {label:"確認下載調整後的油圖檔",fn:()=>downloadEditedTune().catch(fail)},
+    {label:"取消",fn:()=>{}},
+  ]);
+});
+document.addEventListener("keydown",e=>{
+  if(!EDIT||DIFFMODE||!SELCELL||SEL==null) return;
+  if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||"")) return;
+  const {values}=currentGrid();
+  const move=(dr,dc)=>{
+    SELCELL={r:Math.max(0,Math.min(values.length-1,SELCELL.r+dr)),
+             c:Math.max(0,Math.min(values[0].length-1,SELCELL.c+dc))};
+    if(!e.shiftKey) SELANCHOR={...SELCELL};
+    renderTable();
+    document.querySelector(`#gridWrap td[data-r="${SELCELL.r}"][data-c="${SELCELL.c}"]`)
+      ?.scrollIntoView({block:"nearest",inline:"nearest"});
+  };
+  if(e.key==="ArrowUp"){ e.preventDefault(); move(-1,0); }
+  else if(e.key==="ArrowDown"){ e.preventDefault(); move(1,0); }
+  else if(e.key==="ArrowLeft"){ e.preventDefault(); move(0,-1); }
+  else if(e.key==="ArrowRight"){ e.preventDefault(); move(0,1); }
+  else if(e.key==="+"||e.key==="="){ e.preventDefault(); applyEdit(old=>old+1); }
+  else if(e.key==="-"||e.key==="_"){ e.preventDefault(); applyEdit(old=>old-1); }
+});
+$("btnCsv").addEventListener("click",()=>{
+  const def=TUNE.defs.get(SEL);
+  const blob=new Blob(["﻿"+gridTsv(",")],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=(TUNE.file.fileName.replace(/\.[^.]+$/,"")+"_"+def.name+(DIFFMODE?"_diff":"")+".csv");
+  a.click(); URL.revokeObjectURL(a.href);
+});
+$("btnCopy").addEventListener("click",async()=>{
+  const text=gridTsv("\t");
+  try{ await navigator.clipboard.writeText(text); status("已複製，貼到 Excel / Google 試算表就可以。"); return; }
+  catch(e){ /* fall through to legacy copy */ }
+  const ta=document.createElement("textarea");
+  ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+  document.body.appendChild(ta); ta.select();
+  let ok=false;
+  try{ ok=document.execCommand("copy"); }catch(e){}
+  ta.remove();
+  status(ok?"已複製，貼到 Excel / Google 試算表就可以。":"這個瀏覽器不讓網頁複製，請改用「匯出這張表 CSV」。",ok?"ok":"err");
+});
+$("btnClearPkg").addEventListener("click",()=>{
+  showChoice("清除這個瀏覽器裡已匯入的 XTune 定義檔與金鑰？下次開啟要重新匯入。",[
+    {label:"確定清除",fn:async()=>{
+      await idbDel("pkg"); PKG=null;
+      $("pkgState").textContent="尚未匯入 — 點這裡選檔，或把 .xapk 拖進來";
+      $("dropPkg").classList.remove("done");
+      status("已清除。下次要看油圖時，重新匯入 XTune 安裝檔即可。");
+    }},
+    {label:"取消",fn:()=>{}},
+  ]);
+});
+
+/* ---------------- init ---------------- */
+(async()=>{
+  try{
+    const cached=await idbGet("pkg");
+    if(cached&&cached.assets){
+      PKG=cached;
+      $("pkgState").textContent="✓ 已匯入定義檔（存在這個瀏覽器裡），直接拖油圖檔進步驟 ②";
+      $("dropPkg").classList.add("done");
+    }
+  }catch(e){ console.warn(e); }
+})();
+</script>
+</body>
+</html>
